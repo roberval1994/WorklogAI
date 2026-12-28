@@ -11,8 +11,10 @@ apenas no momento em que você clica em "Gerar relatório".
 
 ## ⚡ Jeito mais fácil: o executável (Windows)
 
-Baixe o `WorklogAI.exe` (pasta `executavel/`), coloque-o numa pasta de sua
-preferência e dê **dois cliques**. Não precisa ter Python instalado.
+**[⬇️ Baixar a última versão (Releases)](https://github.com/roberval1994/WorklogAI/releases/latest)**
+
+Baixe o `WorklogAI.exe`, coloque-o numa pasta de sua preferência e dê **dois
+cliques**. Não precisa ter Python instalado.
 
 1. Dê dois cliques em `WorklogAI.exe`. O navegador abre sozinho em
    `http://127.0.0.1:5000`.
