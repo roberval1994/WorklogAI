@@ -1,0 +1,32 @@
+# === Dados pessoais e segredos (NUNCA versionar) ===
+
+# Seus diários (anotações, logs e relatórios de cada um)
+diarios/
+app-state.json
+
+# Pastas antigas (compatibilidade)
+data/
+logs/
+
+# Segredos / chaves de API
+.env
+.env.*
+!.env.example
+config.json
+
+# === Python / PyInstaller ===
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+.Python
+build/
+*.spec
+
+# === Editores / SO ===
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

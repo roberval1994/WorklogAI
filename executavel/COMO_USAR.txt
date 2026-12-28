@@ -1,0 +1,34 @@
+WorklogAI — como usar o executável
+===================================
+
+1. Coloque o arquivo WorklogAI.exe em uma pasta de sua preferência
+   (ele cria os dados nessa mesma pasta).
+
+2. Dê dois cliques em WorklogAI.exe.
+   - Uma janela preta abre (é o programa rodando; não feche enquanto usar).
+   - Abra o navegador em:  http://127.0.0.1:5000
+     (se não abrir sozinho, digite esse endereço no navegador).
+
+3. Na primeira vez, vá até a seção "⚙️ Configuração", cole a SUA chave
+   da API do Google Gemini e clique em "Salvar chave".
+   - Crie uma chave gratuita em: https://aistudio.google.com/apikey
+   - A chave fica salva só na sua máquina (arquivo config.json).
+
+4. Use o seletor "Diário atual" no topo para criar e alternar entre
+   vários diários (ex.: Trabalho, Pós-Graduação, Projeto X). Cada um
+   guarda suas próprias anotações e relatórios, sem misturar.
+
+5. Escreva suas anotações e, quando quiser, gere o relatório por mês
+   ou por período.
+
+Backup
+------
+Uma cópia de tudo é salva automaticamente em:
+   Documentos\WorklogAI\backup
+Assim, mesmo que você apague o WorklogAI.exe, seus dados continuam lá.
+Você também pode usar os botões "Exportar" / "Importar" na seção
+"💾 Backup e segurança".
+
+Para encerrar
+-------------
+Feche a janela preta do WorklogAI.

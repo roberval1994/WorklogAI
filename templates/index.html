@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WorklogAI</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #1a1d24;
+      --panel-2: #22262f;
+      --border: #2c313c;
+      --text: #e6e8ec;
+      --muted: #9aa3b2;
+      --accent: #6aa8ff;
+      --accent-2: #3d7bff;
+      --ok: #4caf7d;
+      --danger: #e06c75;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { font-size: 1.6rem; margin: 0 0 4px; }
+    .sub { color: var(--muted); margin: 0 0 28px; font-size: 0.95rem; }
+
+    /* Layout em duas colunas: ações ao centro/esquerda, entradas à direita. */
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 24px;
+      align-items: start;
+    }
+    .col-main { min-width: 0; }
+    .col-side { position: sticky; top: 32px; }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+      .col-side { position: static; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .col-side .card { margin-bottom: 0; }
+    .card h2 { font-size: 1.1rem; margin: 0 0 14px; }
+    textarea {
+      width: 100%;
+      min-height: 90px;
+      resize: vertical;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font: inherit;
+    }
+    textarea:focus, input:focus, select:focus { outline: 1px solid var(--accent); }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    .row + .row { margin-top: 12px; }
+    label { color: var(--muted); font-size: 0.85rem; display: block; margin-bottom: 4px; }
+    input[type="month"], input[type="date"], select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font: inherit;
+    }
+    button {
+      background: var(--accent-2);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.secondary { background: var(--panel-2); border: 1px solid var(--border); }
+    button.secondary:hover { background: var(--border); }
+    .mt { margin-top: 14px; }
+    .entries {
+      list-style: none; padding: 0; margin: 14px 0 0;
+      max-height: calc(100vh - 220px);
+      overflow-y: auto;
+    }
+    .entries::-webkit-scrollbar { width: 8px; }
+    .entries::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+    .entries li {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .entries .when { color: var(--muted); font-size: 0.8rem; margin-bottom: 2px; }
+    .entries li { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+    .entries .content { flex: 1; min-width: 0; }
+    .entries .content > div:last-child { white-space: pre-wrap; word-wrap: break-word; }
+    .del-btn {
+      background: transparent; border: 1px solid var(--border); color: var(--muted);
+      border-radius: 6px; padding: 4px 10px; font-size: 0.8rem; font-weight: 500;
+      flex-shrink: 0;
+    }
+    .del-btn:hover { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .empty { color: var(--muted); font-style: italic; }
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: var(--panel-2); border: 1px solid var(--border);
+      padding: 10px 18px; border-radius: 8px; opacity: 0;
+      transition: opacity .2s; pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+    .toast.err { border-color: var(--danger); color: var(--danger); }
+    .mode-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .mode-toggle button {
+      background: var(--panel-2); border: none; border-radius: 0; font-weight: 500;
+      padding: 8px 14px;
+    }
+    .mode-toggle button.active { background: var(--accent-2); color: #fff; }
+    .report {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-top: 16px;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    .report-meta { color: var(--muted); font-size: 0.85rem; margin-top: 8px; }
+    .hidden { display: none !important; }
+    .spinner {
+      display: inline-block; width: 14px; height: 14px; border: 2px solid #fff;
+      border-top-color: transparent; border-radius: 50%; animation: spin .7s linear infinite;
+      vertical-align: -2px; margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>WorklogAI</h1>
+    <p class="sub">Anote o que você fez. No fim do mês, gere um relatório com a ajuda do Gemini.</p>
+
+    <!-- SELETOR DE DIÁRIO -->
+    <section class="card" style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end">
+      <div style="flex:1; min-width:200px">
+        <label for="diarySelect">Diário atual</label>
+        <select id="diarySelect" style="width:100%"></select>
+      </div>
+      <div class="row" style="gap:8px">
+        <button id="newDiaryBtn" class="secondary" title="Criar um novo diário">+ Novo</button>
+        <button id="renameDiaryBtn" class="secondary" title="Renomear este diário">Renomear</button>
+        <button id="deleteDiaryBtn" class="secondary" title="Excluir este diário">Excluir</button>
+      </div>
+    </section>
+
+    <div class="layout">
+    <div class="col-main">
+
+    <!-- CONFIGURAÇÃO DA CHAVE -->
+    <section class="card">
+      <h2>⚙️ Configuração</h2>
+      <p id="keyStatus" class="report-meta" style="margin-top:0">Verificando configuração...</p>
+      <div class="row mt">
+        <div style="flex:1; min-width:220px">
+          <label for="apiKey">Sua chave da API do Gemini</label>
+          <input type="password" id="apiKey" placeholder="Cole aqui a sua chave do Gemini"
+                 style="width:100%; background:var(--panel-2); color:var(--text);
+                        border:1px solid var(--border); border-radius:8px; padding:8px 10px; font:inherit" />
+        </div>
+      </div>
+      <div class="row mt">
+        <label style="margin:0; display:flex; align-items:center; gap:6px; color:var(--muted); cursor:pointer">
+          <input type="checkbox" id="showKey" /> Mostrar chave
+        </label>
+      </div>
+      <div class="row mt">
+        <button id="saveKeyBtn">Salvar chave</button>
+      </div>
+      <p class="report-meta" style="margin-top:14px">
+        Não tem uma chave? Crie a sua, gratuita, em
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener"
+           style="color:var(--accent)">aistudio.google.com/apikey</a>.
+        A chave fica salva apenas na sua máquina (no arquivo <code>config.json</code>).
+      </p>
+    </section>
+
+    <!-- COMO USAR -->
+    <section class="card">
+      <h2>❓ Como usar</h2>
+      <ol style="margin:0; padding-left:20px; color:var(--muted)">
+        <li>Cole a sua chave do Gemini na seção <strong>Configuração</strong> acima e clique em <strong>Salvar chave</strong> (só precisa fazer isso uma vez).</li>
+        <li>Em <strong>Nova entrada</strong>, escreva o que você fez e clique em <strong>Enviar entrada</strong>. A data e a hora são salvas sozinhas.</li>
+        <li>Quando quiser, em <strong>Gerar relatório</strong>, escolha o mês ou um período e clique em <strong>Gerar relatório</strong>.</li>
+        <li>Use <strong>Copiar</strong> ou <strong>Baixar PDF</strong> para levar o relatório para onde precisar.</li>
+      </ol>
+      <p class="report-meta" style="margin-top:12px">
+        Suas anotações ficam só no seu computador. Para encerrar o programa, feche a janela preta do WorklogAI.
+      </p>
+    </section>
+
+    <!-- BACKUP -->
+    <section class="card">
+      <h2>💾 Backup e segurança</h2>
+      <p class="report-meta" style="margin-top:0">
+        Uma cópia de todos os seus diários é salva automaticamente em
+        <code>Documentos\WorklogAI\backup</code>, fora da pasta do programa.
+        Assim, mesmo que o WorklogAI seja apagado, seus dados continuam lá.
+      </p>
+      <div class="row mt">
+        <button id="exportBtn" class="secondary">Exportar tudo (.zip)</button>
+        <button id="importBtn" class="secondary">Importar de um .zip</button>
+        <input type="file" id="importFile" accept=".zip" class="hidden" />
+      </div>
+      <p class="report-meta" style="margin-top:10px">
+        Use <strong>Exportar</strong> para guardar uma cópia onde quiser (pen drive,
+        nuvem). Use <strong>Importar</strong> para restaurar depois ou levar seus
+        diários para outro computador.
+      </p>
+    </section>
+
+    <!-- NOVA ENTRADA -->
+    <section class="card">
+      <h2>Nova entrada</h2>
+      <textarea id="entryText" placeholder="O que você fez agora? (a data e a hora são salvas automaticamente)"></textarea>
+      <div class="row mt">
+        <button id="saveBtn">Enviar entrada</button>
+      </div>
+    </section>
+
+    <!-- RELATÓRIO -->
+    <section class="card">
+      <h2>Gerar relatório</h2>
+      <div class="mode-toggle" role="tablist">
+        <button id="modeMonth" class="active">Por mês</button>
+        <button id="modeRange">Por período</button>
+      </div>
+
+      <div id="monthFields" class="row mt">
+        <div>
+          <label for="reportMonth">Mês do relatório</label>
+          <input type="month" id="reportMonth" />
+        </div>
+      </div>
+
+      <div id="rangeFields" class="row mt hidden">
+        <div>
+          <label for="startDate">Data inicial</label>
+          <input type="date" id="startDate" />
+        </div>
+        <div>
+          <label for="endDate">Data final</label>
+          <input type="date" id="endDate" />
+        </div>
+      </div>
+
+      <div class="row mt">
+        <button id="genBtn">Gerar relatório</button>
+        <button id="pdfBtn" class="secondary hidden">Baixar PDF</button>
+        <button id="copyBtn" class="secondary hidden">Copiar</button>
+      </div>
+
+      <div id="reportBox" class="report hidden"></div>
+      <div id="reportMeta" class="report-meta hidden"></div>
+      <p class="report-meta" style="margin-top:14px">
+        Deu erro ao gerar? Veja o
+        <a href="/log" target="_blank" style="color:var(--accent)">log detalhado</a>.
+      </p>
+    </section>
+
+    </div><!-- /col-main -->
+
+    <!-- ENTRADAS DO MÊS (coluna lateral) -->
+    <aside class="col-side">
+      <section class="card">
+        <h2>Entradas do mês</h2>
+        <div class="row">
+          <div>
+            <label for="viewMonth">Mês</label>
+            <input type="month" id="viewMonth" />
+          </div>
+        </div>
+        <ul class="entries" id="entriesList"></ul>
+      </section>
+    </aside>
+
+    </div><!-- /layout -->
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function toast(msg, isError = false) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.className = "toast show" + (isError ? " err" : "");
+      setTimeout(() => (t.className = "toast"), 3000);
+    }
+
+    function currentMonthStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    function fmtWhen(iso) {
+      try {
+        const d = new Date(iso);
+        return d.toLocaleString("pt-BR", {
+          day: "2-digit", month: "2-digit", year: "numeric",
+          hour: "2-digit", minute: "2-digit",
+        });
+      } catch { return iso; }
+    }
+
+    async function loadEntries() {
+      const month = $("viewMonth").value || currentMonthStr();
+      try {
+        const res = await fetch(`/api/entries?month=${month}`);
+        const data = await res.json();
+        const list = $("entriesList");
+        list.innerHTML = "";
+        if (!data.entries || data.entries.length === 0) {
+          list.innerHTML = '<li class="empty">Nenhuma entrada neste mês.</li>';
+          return;
+        }
+        for (const e of data.entries) {
+          const li = document.createElement("li");
+
+          const content = document.createElement("div");
+          content.className = "content";
+          const when = document.createElement("div");
+          when.className = "when";
+          when.textContent = fmtWhen(e.timestamp);
+          const txt = document.createElement("div");
+          txt.textContent = e.text;
+          content.appendChild(when);
+          content.appendChild(txt);
+
+          const del = document.createElement("button");
+          del.className = "del-btn";
+          del.textContent = "Excluir";
+          del.addEventListener("click", () => deleteEntry(e.id, del));
+
+          li.appendChild(content);
+          li.appendChild(del);
+          list.appendChild(li);
+        }
+      } catch {
+        toast("Erro ao carregar entradas.", true);
+      }
+    }
+
+    async function saveEntry() {
+      const text = $("entryText").value.trim();
+      if (!text) { toast("Escreva algo antes de enviar.", true); return; }
+      const btn = $("saveBtn");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/entries", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || "Falha ao salvar.");
+        }
+        $("entryText").value = "";
+        toast("Entrada salva.");
+        loadEntries();
+      } catch (e) {
+        toast(e.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function deleteEntry(id, btn) {
+      if (!confirm("Excluir esta entrada? Essa ação não pode ser desfeita.")) return;
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch(`/api/entries/${id}`, { method: "DELETE" });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || "Falha ao excluir.");
+        }
+        toast("Entrada excluída.");
+        loadEntries();
+      } catch (e) {
+        toast(e.message, true);
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    let reportMode = "month";
+    let lastReport = null; // { text, period, count }
+
+    function setMode(mode) {
+      reportMode = mode;
+      $("modeMonth").classList.toggle("active", mode === "month");
+      $("modeRange").classList.toggle("active", mode === "range");
+      $("monthFields").classList.toggle("hidden", mode !== "month");
+      $("rangeFields").classList.toggle("hidden", mode !== "range");
+    }
+
+    async function generateReport() {
+      const btn = $("genBtn");
+      let body;
+      if (reportMode === "range") {
+        const start = $("startDate").value;
+        const end = $("endDate").value;
+        if (!start || !end) { toast("Escolha as duas datas.", true); return; }
+        body = { mode: "range", start, end };
+      } else {
+        const month = $("reportMonth").value || currentMonthStr();
+        body = { mode: "month", month };
+      }
+
+      btn.disabled = true;
+      const original = btn.innerHTML;
+      btn.innerHTML = '<span class="spinner"></span>Gerando...';
+      $("reportBox").classList.add("hidden");
+      $("reportMeta").classList.add("hidden");
+      $("copyBtn").classList.add("hidden");
+      $("pdfBtn").classList.add("hidden");
+
+      try {
+        const res = await fetch("/api/report", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Falha ao gerar relatório.");
+        lastReport = { text: data.report, period: data.period, count: data.entry_count };
+        $("reportBox").textContent = data.report;
+        $("reportBox").classList.remove("hidden");
+        $("reportMeta").textContent =
+          `Período: ${data.period} · ${data.entry_count} entrada(s)`;
+        $("reportMeta").classList.remove("hidden");
+        $("copyBtn").classList.remove("hidden");
+        $("pdfBtn").classList.remove("hidden");
+      } catch (e) {
+        toast(e.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = original;
+      }
+    }
+
+    function copyReport() {
+      const text = $("reportBox").textContent;
+      navigator.clipboard.writeText(text)
+        .then(() => toast("Relatório copiado."))
+        .catch(() => toast("Não foi possível copiar.", true));
+    }
+
+    // Escapa HTML para evitar injeção ao montar o documento do PDF.
+    function escapeHtml(s) {
+      return s
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    // Converte o Markdown simples que a LLM costuma retornar em HTML.
+    // Suporta: # títulos, listas (- ou *), **negrito**, *itálico* e parágrafos.
+    function markdownToHtml(md) {
+      const lines = md.split(/\r?\n/);
+      const html = [];
+      let inList = false;
+
+      const inline = (t) =>
+        escapeHtml(t)
+          .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+          .replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, "$1<em>$2</em>");
+
+      const closeList = () => {
+        if (inList) { html.push("</ul>"); inList = false; }
+      };
+
+      for (const raw of lines) {
+        const line = raw.trimEnd();
+        const heading = line.match(/^(#{1,6})\s+(.*)$/);
+        const item = line.match(/^\s*[-*]\s+(.*)$/);
+
+        if (heading) {
+          closeList();
+          const level = Math.min(heading[1].length, 6);
+          html.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+        } else if (item) {
+          if (!inList) { html.push("<ul>"); inList = true; }
+          html.push(`<li>${inline(item[1])}</li>`);
+        } else if (line.trim() === "") {
+          closeList();
+        } else {
+          closeList();
+          html.push(`<p>${inline(line)}</p>`);
+        }
+      }
+      closeList();
+      return html.join("\n");
+    }
+
+    function downloadPdf() {
+      if (!lastReport) { toast("Gere um relatório primeiro.", true); return; }
+
+      const body = markdownToHtml(lastReport.text);
+      const meta = `Período: ${lastReport.period} · ${lastReport.count} entrada(s)`;
+      const gerado = new Date().toLocaleString("pt-BR");
+
+      const doc = `<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8" />
+<title>Relatório do Diário - ${escapeHtml(lastReport.period)}</title>
+<style>
+  @page { margin: 2cm; }
+  body { font-family: Georgia, "Times New Roman", serif; color: #1a1a1a; line-height: 1.5; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 20px 0 6px; border-bottom: 1px solid #ccc; padding-bottom: 3px; }
+  h3 { font-size: 13px; margin: 14px 0 4px; }
+  p { margin: 6px 0; }
+  ul { margin: 6px 0 6px 18px; }
+  li { margin: 2px 0; }
+  .doc-title { font-size: 22px; font-weight: bold; }
+  .doc-meta { color: #666; font-size: 12px; margin: 2px 0 18px; }
+  hr { border: none; border-top: 1px solid #ddd; margin: 10px 0 18px; }
+</style></head>
+<body>
+  <div class="doc-title">Relatório do Diário</div>
+  <div class="doc-meta">${escapeHtml(meta)} &middot; Gerado em ${escapeHtml(gerado)}</div>
+  <hr />
+  ${body}
+  <script>
+    window.onload = function () {
+      window.focus();
+      window.print();
+      setTimeout(function () { window.close(); }, 300);
+    };
+  <\/script>
+</body></html>`;
+
+      const win = window.open("", "_blank");
+      if (!win) {
+        toast("Permita pop-ups para gerar o PDF.", true);
+        return;
+      }
+      win.document.open();
+      win.document.write(doc);
+      win.document.close();
+    }
+
+    // --- Configuração da chave ---
+    async function loadConfig() {
+      try {
+        const res = await fetch("/api/config");
+        const data = await res.json();
+        const status = $("keyStatus");
+        if (data.has_key) {
+          const origem = data.env_key
+            ? "definida por variável de ambiente"
+            : `salva (${data.key_preview})`;
+          status.innerHTML =
+            `✅ Chave configurada — ${origem}. Modelo: <code>${data.model}</code>.`;
+          status.style.color = "var(--ok)";
+        } else {
+          status.innerHTML =
+            "⚠️ Nenhuma chave configurada. Cole a sua chave abaixo para gerar relatórios.";
+          status.style.color = "var(--danger)";
+        }
+      } catch {
+        $("keyStatus").textContent = "Não foi possível verificar a configuração.";
+      }
+    }
+
+    async function saveKey() {
+      const key = $("apiKey").value.trim();
+      if (!key) { toast("Cole a sua chave antes de salvar.", true); return; }
+      const btn = $("saveKeyBtn");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ api_key: key }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Falha ao salvar a chave.");
+        $("apiKey").value = "";
+        toast("Chave salva.");
+        loadConfig();
+      } catch (e) {
+        toast(e.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    $("saveKeyBtn").addEventListener("click", saveKey);
+    $("showKey").addEventListener("change", (e) => {
+      $("apiKey").type = e.target.checked ? "text" : "password";
+    });
+    loadConfig();
+
+    // --- Diários ---
+    let activeDiary = null;
+
+    async function loadDiaries() {
+      try {
+        const res = await fetch("/api/diaries");
+        const data = await res.json();
+        activeDiary = data.active;
+        const sel = $("diarySelect");
+        sel.innerHTML = "";
+        for (const d of data.diaries) {
+          const opt = document.createElement("option");
+          opt.value = d.id;
+          opt.textContent = d.name;
+          if (d.id === data.active) opt.selected = true;
+          sel.appendChild(opt);
+        }
+        // Só pode excluir se houver mais de um.
+        $("deleteDiaryBtn").disabled = data.diaries.length <= 1;
+      } catch {
+        toast("Erro ao carregar os diários.", true);
+      }
+    }
+
+    // Recarrega tudo o que depende do diário ativo.
+    function reloadActiveDiaryViews() {
+      loadEntries();
+      $("reportBox").classList.add("hidden");
+      $("reportMeta").classList.add("hidden");
+      $("copyBtn").classList.add("hidden");
+      $("pdfBtn").classList.add("hidden");
+      lastReport = null;
+    }
+
+    async function switchDiary(id) {
+      try {
+        const res = await fetch("/api/diaries/active", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Falha ao trocar de diário.");
+        activeDiary = data.active;
+        reloadActiveDiaryViews();
+      } catch (e) {
+        toast(e.message, true);
+        loadDiaries();
+      }
+    }
+
+    async function newDiary() {
+      const name = prompt("Nome do novo diário (ex.: Trabalho, Pós-Graduação, Projeto X):");
+      if (name === null) return;
+      if (!name.trim()) { toast("Dê um nome ao diário.", true); return; }
+      try {
+        const res = await fetch("/api/diaries", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: name.trim() }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Falha ao criar o diário.");
+        await loadDiaries();
+        reloadActiveDiaryViews();
+        toast("Diário criado.");
+      } catch (e) {
+        toast(e.message, true);
+      }
+    }
+
+    async function renameDiary() {
+      if (!activeDiary) return;
+      const atual = $("diarySelect").selectedOptions[0]?.textContent || "";
+      const name = prompt("Novo nome para este diário:", atual);
+      if (name === null) return;
+      if (!name.trim()) { toast("O nome não pode ser vazio.", true); return; }
+      try {
+        const res = await fetch(`/api/diaries/${activeDiary}/rename`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: name.trim() }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Falha ao renomear.");
+        await loadDiaries();
+        toast("Diário renomeado.");
+      } catch (e) {
+        toast(e.message, true);
+      }
+    }
+
+    async function deleteDiary() {
+      if (!activeDiary) return;
+      const nome = $("diarySelect").selectedOptions[0]?.textContent || "este diário";
+      if (!confirm(`Excluir "${nome}" e TODAS as suas entradas e relatórios? Essa ação não pode ser desfeita.`)) return;
+      try {
+        const res = await fetch(`/api/diaries/${activeDiary}`, { method: "DELETE" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Falha ao excluir.");
+        activeDiary = data.active;
+        await loadDiaries();
+        reloadActiveDiaryViews();
+        toast("Diário excluído.");
+      } catch (e) {
+        toast(e.message, true);
+      }
+    }
+
+    $("diarySelect").addEventListener("change", (e) => switchDiary(e.target.value));
+    $("newDiaryBtn").addEventListener("click", newDiary);
+    $("renameDiaryBtn").addEventListener("click", renameDiary);
+    $("deleteDiaryBtn").addEventListener("click", deleteDiary);
+
+    // --- Backup ---
+    function exportBackup() {
+      window.location.href = "/api/backup/export";
+    }
+
+    async function importBackup(file) {
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        const res = await fetch("/api/backup/import", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Falha ao importar.");
+        await loadDiaries();
+        reloadActiveDiaryViews();
+        toast(`Importado(s) ${data.imported} diário(s).`);
+      } catch (e) {
+        toast(e.message, true);
+      }
+    }
+
+    $("exportBtn").addEventListener("click", exportBackup);
+    $("importBtn").addEventListener("click", () => $("importFile").click());
+    $("importFile").addEventListener("change", (e) => {
+      const f = e.target.files[0];
+      if (f) importBackup(f);
+      e.target.value = "";
+    });
+
+    loadDiaries();
+
+    // Inicialização
+    const cm = currentMonthStr();
+    $("viewMonth").value = cm;
+    $("reportMonth").value = cm;
+
+    $("saveBtn").addEventListener("click", saveEntry);
+    $("viewMonth").addEventListener("change", loadEntries);
+    $("modeMonth").addEventListener("click", () => setMode("month"));
+    $("modeRange").addEventListener("click", () => setMode("range"));
+    $("genBtn").addEventListener("click", generateReport);
+    $("copyBtn").addEventListener("click", copyReport);
+    $("pdfBtn").addEventListener("click", downloadPdf);
+
+    loadEntries();
+  </script>
+</body>
+</html>
