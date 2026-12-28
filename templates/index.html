@@ -167,6 +167,17 @@
       </div>
     </section>
 
+    <!-- AVISO DE BACKUP ENCONTRADO -->
+    <section id="backupBanner" class="card hidden"
+             style="border-color:var(--ok); background:rgba(76,175,125,.08)">
+      <h2 style="margin-top:0">💾 Backup encontrado</h2>
+      <p id="backupBannerMsg" class="report-meta" style="margin-top:0"></p>
+      <div class="row mt">
+        <button id="loadBackupBtn">Carregar backup</button>
+        <button id="dismissBackupBtn" class="secondary">Agora não</button>
+      </div>
+    </section>
+
     <div class="layout">
     <div class="col-main">
 
@@ -247,12 +258,14 @@
       <div class="row mt">
         <button id="exportBtn" class="secondary">Exportar tudo (.zip)</button>
         <button id="importBtn" class="secondary">Importar de um .zip</button>
+        <button id="importFolderBtn" class="secondary">Adicionar de uma pasta</button>
         <input type="file" id="importFile" accept=".zip" class="hidden" />
       </div>
       <p class="report-meta" style="margin-top:10px">
         Use <strong>Exportar</strong> para guardar uma cópia onde quiser (pen drive,
-        nuvem). Use <strong>Importar</strong> para restaurar depois ou levar seus
-        diários para outro computador.
+        nuvem). Use <strong>Importar</strong> para restaurar de um <code>.zip</code>.
+        Use <strong>Adicionar de uma pasta</strong> para trazer diários de uma pasta
+        do computador (por exemplo, um backup antigo).
       </p>
     </section>
 
@@ -782,6 +795,33 @@
       }
     }
 
+    async function importFromFolder() {
+      const path = prompt(
+        "Cole o caminho da pasta que contém os diários (ou um backup):\n" +
+        "Ex.: C:\\Users\\voce\\Documents\\WorklogAI\\backup"
+      );
+      if (path === null) return;
+      if (!path.trim()) { toast("Informe um caminho.", true); return; }
+      try {
+        const res = await fetch("/api/backup/import-folder", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path: path.trim() }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Falha ao importar da pasta.");
+        await loadDiaries();
+        reloadActiveDiaryViews();
+        if (data.imported === 0) {
+          toast("Nenhum diário novo para adicionar (os existentes foram mantidos).");
+        } else {
+          toast(`Adicionado(s) ${data.imported} diário(s).`);
+        }
+      } catch (e) {
+        toast(e.message, true);
+      }
+    }
+
     $("exportBtn").addEventListener("click", exportBackup);
     $("importBtn").addEventListener("click", () => $("importFile").click());
     $("importFile").addEventListener("change", (e) => {
@@ -789,8 +829,49 @@
       if (f) importBackup(f);
       e.target.value = "";
     });
+    $("importFolderBtn").addEventListener("click", importFromFolder);
+
+    // --- Detecção de backup existente (oferece carregar numa instalação nova) ---
+    async function checkBackupOnStart() {
+      try {
+        const res = await fetch("/api/backup/detect");
+        const data = await res.json();
+        // Só oferece se o app está vazio E existe backup com diários.
+        if (data.fresh && data.found && data.count > 0) {
+          const lista = data.diaries.slice(0, 5).join(", ");
+          const extra = data.count > 5 ? ` e mais ${data.count - 5}` : "";
+          $("backupBannerMsg").innerHTML =
+            `Encontrei um backup com <strong>${data.count} diário(s)</strong> ` +
+            `(${lista}${extra}). Quer carregar agora?`;
+          $("backupBanner").classList.remove("hidden");
+        }
+      } catch { /* silencioso: detecção é opcional */ }
+    }
+
+    async function loadDetectedBackup() {
+      const btn = $("loadBackupBtn");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/backup/load", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Falha ao carregar o backup.");
+        $("backupBanner").classList.add("hidden");
+        await loadDiaries();
+        reloadActiveDiaryViews();
+        toast(`Backup carregado: ${data.imported} diário(s).`);
+      } catch (e) {
+        toast(e.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    $("loadBackupBtn").addEventListener("click", loadDetectedBackup);
+    $("dismissBackupBtn").addEventListener("click", () =>
+      $("backupBanner").classList.add("hidden"));
 
     loadDiaries();
+    checkBackupOnStart();
 
     // Inicialização
     const cm = currentMonthStr();

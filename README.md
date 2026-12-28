@@ -45,6 +45,11 @@ Você pode informá-la de três formas (nesta ordem de prioridade):
 - Botões para **copiar** e **baixar em PDF** o relatório gerado.
 - **Configuração da chave** pela própria interface, sem editar arquivos.
 - **Log de diagnóstico** em `/log` com o histórico de gerações.
+- **Vários diários** isolados (trabalho, faculdade, projetos), com troca pelo
+  seletor do topo e abertura no último editado.
+- **Backup automático** em `Documentos\WorklogAI\backup`. Numa instalação nova,
+  o app detecta o backup e oferece carregá-lo. Também dá para exportar/importar
+  em `.zip` ou **adicionar diários a partir de uma pasta** do computador.
 
 ## 🐍 Rodar a partir do código (opcional)
 

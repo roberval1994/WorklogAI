@@ -202,6 +202,51 @@ def list_reports_route():
     return jsonify({"reports": reports.list_reports()})
 
 
+@app.get("/api/backup/detect")
+def detect_backup_route():
+    """Informa se há um backup carregável e se o app está 'vazio'."""
+    info = backup.detect_backup()
+    info["fresh"] = diaries.is_fresh()
+    return jsonify(info)
+
+
+@app.post("/api/backup/load")
+def load_backup_route():
+    """Carrega os diários do backup padrão.
+
+    Por padrão usa replace=True: o backup deve prevalecer sobre o diário vazio
+    que o app cria automaticamente numa instalação nova. O usuário só chega aqui
+    tendo pedido explicitamente para carregar o backup.
+    """
+    arg = request.args.get("replace", "").lower()
+    replace = arg not in ("0", "false", "no")  # padrão: True
+    try:
+        count = backup.import_from_folder(backup.backup_root().as_posix(), replace=replace)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 404
+    diaries.reload()
+    return jsonify({"imported": count, "active": diaries.active_id()})
+
+
+@app.post("/api/backup/import-folder")
+def import_folder_route():
+    """Importa diários de uma pasta do computador informada pela pessoa."""
+    data = request.get_json(silent=True) or {}
+    folder = (data.get("path") or "").strip()
+    replace = bool(data.get("replace"))
+    if not folder:
+        return jsonify({"error": "Informe o caminho de uma pasta."}), 400
+    try:
+        count = backup.import_from_folder(folder, replace=replace)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except OSError as exc:
+        return jsonify({"error": f"Não foi possível ler a pasta: {exc}"}), 400
+    diaries.reload()
+    backup.auto_backup()
+    return jsonify({"imported": count, "active": diaries.active_id()})
+
+
 @app.get("/api/backup/export")
 def export_backup_route():
     import io

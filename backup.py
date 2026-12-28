@@ -48,6 +48,87 @@ def auto_backup() -> Path | None:
         return None
 
 
+def _is_diary_dir(path: Path) -> bool:
+    """Uma pasta é um diário se tiver meta.json ou uma subpasta data/."""
+    return path.is_dir() and ((path / "meta.json").exists() or (path / "data").is_dir())
+
+
+def _find_diaries_root(folder: Path) -> Path | None:
+    """Localiza, dentro de 'folder', a pasta que contém os diários.
+
+    Aceita tanto uma pasta que JÁ é a raiz de diários (tem subpastas de diário
+    diretamente), quanto uma que contém uma subpasta 'diarios/' (como no backup
+    e no .zip). Retorna a raiz encontrada ou None.
+    """
+    if not folder.exists() or not folder.is_dir():
+        return None
+    # Caso 1: a própria pasta tem diários dentro.
+    if any(_is_diary_dir(p) for p in folder.iterdir()):
+        return folder
+    # Caso 2: tem uma subpasta 'diarios/'.
+    sub = folder / "diarios"
+    if sub.is_dir() and any(_is_diary_dir(p) for p in sub.iterdir()):
+        return sub
+    # Caso 3: estrutura de backup (backup/diarios).
+    sub2 = folder / "backup" / "diarios"
+    if sub2.is_dir() and any(_is_diary_dir(p) for p in sub2.iterdir()):
+        return sub2
+    return None
+
+
+def detect_backup() -> dict:
+    """Verifica se há um backup carregável na pasta de backup padrão.
+
+    Retorna dados para a interface decidir se oferece o carregamento:
+        {found: bool, path: str, diaries: [nomes], count: int}
+    """
+    root = _find_diaries_root(backup_root())
+    if root is None:
+        return {"found": False, "path": str(backup_root()), "diaries": [], "count": 0}
+    nomes = []
+    for p in sorted(root.iterdir()):
+        if _is_diary_dir(p):
+            meta = p / "meta.json"
+            name = p.name
+            if meta.exists():
+                try:
+                    import json
+                    name = json.loads(meta.read_text(encoding="utf-8")).get("name", p.name)
+                except (OSError, ValueError):
+                    pass
+            nomes.append(name)
+    return {"found": bool(nomes), "path": str(root), "diaries": nomes, "count": len(nomes)}
+
+
+def import_from_folder(folder_path: str, *, replace: bool = False) -> int:
+    """Importa diários de uma pasta do computador. Retorna quantos importou.
+
+    A pasta pode ser a raiz de diários, conter uma subpasta 'diarios/' ou ser a
+    pasta de backup. Merge seguro por padrão (não sobrescreve diários de mesmo
+    id, a menos que replace=True).
+    """
+    folder = Path(folder_path).expanduser()
+    root = _find_diaries_root(folder)
+    if root is None:
+        raise ValueError(
+            "Nenhum diário encontrado nessa pasta. Aponte para a pasta que contém "
+            "os diários (ou uma pasta 'diarios'/'backup')."
+        )
+    DIARIES_DIR.mkdir(parents=True, exist_ok=True)
+    imported = 0
+    for src in sorted(root.iterdir()):
+        if not _is_diary_dir(src):
+            continue
+        dest = DIARIES_DIR / src.name
+        if dest.exists():
+            if not replace:
+                continue
+            shutil.rmtree(dest, ignore_errors=True)
+        shutil.copytree(src, dest)
+        imported += 1
+    return imported
+
+
 def export_zip() -> tuple[bytes, str]:
     """Gera um .zip em memória com todos os diários. Retorna (bytes, nome)."""
     buf = io.BytesIO()

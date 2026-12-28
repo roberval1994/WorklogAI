@@ -184,6 +184,40 @@ def list_diaries() -> list[dict]:
     return metas
 
 
+def _has_any_entry(diary_id: str) -> bool:
+    data = DIARIES_DIR / diary_id / "data"
+    if not data.is_dir():
+        return False
+    for p in data.glob("*.json"):
+        try:
+            import json
+            if json.loads(p.read_text(encoding="utf-8")):
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
+def is_fresh() -> bool:
+    """True se o app parece recém-iniciado: um único diário, sem entradas.
+
+    Serve para decidir se vale oferecer o carregamento de um backup existente,
+    sem incomodar quem já tem conteúdo.
+    """
+    ensure_initialized()
+    ids = _valid_ids()
+    if len(ids) != 1:
+        return False
+    return not _has_any_entry(ids[0])
+
+
+def reload() -> str:
+    """Esquece o diário ativo em cache e re-resolve (após importar diários)."""
+    global _active_id
+    _active_id = None
+    return ensure_initialized()
+
+
 def rename_diary(diary_id: str, new_name: str) -> dict:
     new_name = (new_name or "").strip()
     if not new_name:
