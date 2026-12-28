@@ -10,9 +10,18 @@ WorklogAI — como usar o executável
      (se não abrir sozinho, digite esse endereço no navegador).
 
 3. Na primeira vez, vá até a seção "⚙️ Configuração", cole a SUA chave
-   da API do Google Gemini e clique em "Salvar chave".
-   - Crie uma chave gratuita em: https://aistudio.google.com/apikey
+   da API do Google Gemini e clique em "Salvar configuração".
    - A chave fica salva só na sua máquina (arquivo config.json).
+
+   Como conseguir a chave (gratuita):
+     a) Acesse  https://aistudio.google.com/apikey  e entre com sua conta Google.
+     b) Clique em "Create API key" (Criar chave de API).
+     c) Copie a chave gerada (começa com "AIza...").
+     d) Cole no campo da seção Configuração e salve.
+
+   Se ao gerar um relatório aparecer erro 404 (modelo indisponível), troque o
+   "Modelo do Gemini" na Configuração por: gemini-3.5-flash-lite ou
+   gemini-flash-latest.
 
 4. Use o seletor "Diário atual" no topo para criar e alternar entre
    vários diários (ex.: Trabalho, Pós-Graduação, Projeto X). Cada um

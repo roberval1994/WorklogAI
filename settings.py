@@ -18,7 +18,9 @@ from pathlib import Path
 
 from paths import CONFIG_FILE
 
-DEFAULT_MODEL = "gemini-2.5-flash"
+# Modelo padrão. Pode ser trocado pela pessoa na tela de Configuração, sem
+# mexer no código — útil quando o Google aposenta uma versão específica.
+DEFAULT_MODEL = "gemini-3.5-flash"
 
 
 def _read_config_file() -> dict:

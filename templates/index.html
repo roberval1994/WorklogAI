@@ -188,14 +188,38 @@
         </label>
       </div>
       <div class="row mt">
-        <button id="saveKeyBtn">Salvar chave</button>
+        <div style="flex:1; min-width:220px">
+          <label for="modelInput">Modelo do Gemini</label>
+          <input type="text" id="modelInput" placeholder="gemini-3.5-flash"
+                 style="width:100%; background:var(--panel-2); color:var(--text);
+                        border:1px solid var(--border); border-radius:8px; padding:8px 10px; font:inherit" />
+        </div>
       </div>
-      <p class="report-meta" style="margin-top:14px">
-        Não tem uma chave? Crie a sua, gratuita, em
-        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener"
-           style="color:var(--accent)">aistudio.google.com/apikey</a>.
-        A chave fica salva apenas na sua máquina (no arquivo <code>config.json</code>).
+      <p class="report-meta" style="margin:6px 0 0">
+        Se um modelo parar de funcionar (erro 404), troque aqui. Opções que
+        costumam funcionar: <code>gemini-3.5-flash</code>,
+        <code>gemini-3.5-flash-lite</code> ou <code>gemini-flash-latest</code>.
       </p>
+      <div class="row mt">
+        <button id="saveKeyBtn">Salvar configuração</button>
+      </div>
+
+      <details style="margin-top:16px">
+        <summary style="cursor:pointer; color:var(--accent)">Como conseguir a chave do Gemini (passo a passo)</summary>
+        <ol style="margin:10px 0 0; padding-left:20px; color:var(--muted)">
+          <li>Acesse
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener"
+               style="color:var(--accent)">aistudio.google.com/apikey</a>
+            e entre com a sua conta Google.</li>
+          <li>Clique em <strong>"Create API key"</strong> (Criar chave de API).</li>
+          <li>Copie a chave gerada (uma sequência que começa com <code>AIza...</code>).</li>
+          <li>Cole no campo <strong>"Sua chave da API do Gemini"</strong> acima e clique em <strong>Salvar configuração</strong>.</li>
+        </ol>
+        <p class="report-meta" style="margin-top:8px">
+          A chave é gratuita e fica salva apenas na sua máquina
+          (arquivo <code>config.json</code>). Cada pessoa usa a própria chave.
+        </p>
+      </details>
     </section>
 
     <!-- COMO USAR -->
@@ -570,6 +594,8 @@
         const res = await fetch("/api/config");
         const data = await res.json();
         const status = $("keyStatus");
+        // Mostra o modelo atual no campo (sem sobrescrever o que a pessoa digita).
+        if (data.model && !$("modelInput").value) $("modelInput").value = data.model;
         if (data.has_key) {
           const origem = data.env_key
             ? "definida por variável de ambiente"
@@ -589,19 +615,25 @@
 
     async function saveKey() {
       const key = $("apiKey").value.trim();
-      if (!key) { toast("Cole a sua chave antes de salvar.", true); return; }
+      const model = $("modelInput").value.trim();
+      // Permite salvar só o modelo se já houver chave; exige chave se não houver.
+      const payload = {};
+      if (key) payload.api_key = key;
+      if (model) payload.model = model;
+      if (!key && !model) { toast("Cole a sua chave antes de salvar.", true); return; }
+
       const btn = $("saveKeyBtn");
       btn.disabled = true;
       try {
         const res = await fetch("/api/config", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ api_key: key }),
+          body: JSON.stringify(payload),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Falha ao salvar a chave.");
+        if (!res.ok) throw new Error(data.error || "Falha ao salvar.");
         $("apiKey").value = "";
-        toast("Chave salva.");
+        toast("Configuração salva.");
         loadConfig();
       } catch (e) {
         toast(e.message, true);
