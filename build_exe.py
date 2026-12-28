@@ -46,6 +46,8 @@ def main() -> int:
         "--onefile",
         "--name", NAME,
         f"--add-data=templates{sep}templates",
+        *( [f"--add-data=static{sep}static"] if (ROOT / "static").exists() else [] ),
+        *( [f"--icon={ROOT / 'icon.ico'}"] if (ROOT / "icon.ico").exists() else [] ),
         # Garante que módulos importados dinamicamente entrem no bundle.
         "--hidden-import=settings",
         "--hidden-import=paths",
